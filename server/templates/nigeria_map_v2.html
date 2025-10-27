@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GeoTag Nigeria - Regional POS Monitoring</title>
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #0a0e1a;
+            color: #e0e0e0;
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+        }
+
+        .header h1 {
+            color: white;
+            font-size: 1.5em;
+        }
+
+        .stats-bar {
+            display: flex;
+            gap: 20px;
+        }
+
+        .stat {
+            background: rgba(255,255,255,0.15);
+            padding: 10px 20px;
+            border-radius: 8px;
+        }
+
+        .stat-value {
+            font-size: 1.8em;
+            font-weight: bold;
+            color: white;
+        }
+
+        .container {
+            display: grid;
+            grid-template-columns: 300px 1fr 400px;
+            height: calc(100vh - 80px);
+        }
+
+        /* Sidebar - Regions */
+        .sidebar {
+            background: #1a1f2e;
+            padding: 20px;
+            overflow-y: auto;
+            border-right: 1px solid #2a2f3e;
+        }
+
+        .sidebar h2 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 1.2em;
+        }
+
+        .region-card {
+            background: #23293a;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .region-card.active {
+            border-left: 4px solid #667eea;
+        }
+
+        .region-name {
+            font-weight: bold;
+            color: #fff;
+        }
+
+        .pos-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 12px;
+            margin-top: 8px;
+            background: #1a1f2e;
+            border-radius: 5px;
+        }
+
+        .pos-status {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+
+        .pos-status.online {
+            background: #4ecdc4;
+            box-shadow: 0 0 8px #4ecdc4;
+        }
+
+        .pos-status.offline {
+            background: #f44336;
+            box-shadow: 0 0 8px #f44336;
+        }
+
+        /* Map Area */
+        .map-area {
+            background: #1a1f2e;
+            position: relative;
+        }
+        
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Device Panel */
+        .device-panel {
+            background: #1a1f2e;
+            padding: 20px;
+            overflow-y: auto;
+            border-left: 1px solid #2a2f3e;
+        }
+
+        .device-card {
+            background: #23293a;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-radius: 8px;
+        }
+
+        .device-badge {
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 0.75em;
+            font-weight: bold;
+        }
+
+        .badge-online {
+            background: #4ecdc4;
+            color: #0a0e1a;
+        }
+
+        .badge-offline {
+            background: #f44336;
+            color: white;
+        }
+
+        .device-coordinates {
+            background: #0f1419;
+            padding: 8px;
+            border-radius: 5px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.85em;
+            text-align: center;
+            color: #95e1d3;
+            margin-top: 8px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div>
+            <h1>📍 GeoTag Nigeria - Regional POS Monitoring</h1>
+            <div style="color: rgba(255,255,255,0.9); font-size: 0.9em;">Central Control - Lagos HQ • 16 POS Terminals Tracked</div>
+        </div>
+        <div class="stats-bar">
+            <div class="stat">
+                <div style="font-size: 0.8em; opacity: 0.8;">Total POS</div>
+                <div class="stat-value">16</div>
+            </div>
+            <div class="stat">
+                <div style="font-size: 0.8em; opacity: 0.8;">Online</div>
+                <div class="stat-value" id="online-devices">14</div>
+            </div>
+            <div class="stat">
+                <div style="font-size: 0.8em; opacity: 0.8;">Offline</div>
+                <div class="stat-value" id="offline-devices">2</div>
+            </div>
+            <div class="stat">
+                <div style="font-size: 0.8em; opacity: 0.8;">Regions</div>
+                <div class="stat-value">6</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="container">
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <h2>🇳🇬 Nigerian Regions</h2>
+            <div class="region-card active">
+                <div class="region-name">📍 Lagos Hub (4 POS)</div>
+                <div class="pos-item"><span>Victoria Island</span><div class="pos-status online"></div></div>
+                <div class="pos-item"><span>Ikeja</span><div class="pos-status online"></div></div>
+                <div class="pos-item"><span>Lekki</span><div class="pos-status online"></div></div>
+                <div class="pos-item"><span>Marina</span><div class="pos-status offline"></div></div>
+            </div>
+            <div class="region-card">
+                <div class="region-name">📍 Abuja Hub (3 POS)</div>
+                <div class="pos-item"><span>Central Area</span><div class="pos-status online"></div></div>
+                <div class="pos-item"><span>Wuse</span><div class="pos-status online"></div></div>
+                <div class="pos-item"><span>Garki</span><div class="pos-status online"></div></div>
+            </div>
+            <div class="region-card">
+                <div class="region-name">📍 Port Harcourt (3 POS)</div>
+                <div class="pos-item"><span>GRA</span><div class="pos-status online"></div></div>
+                <div class="pos-item"><span>Trans Amadi</span><div class="pos-status online"></div></div>
+                <div class="pos-item"><span>Rumuokoro</span><div class="pos-status offline"></div></div>
+            </div>
+            <div class="region-card">
+                <div class="region-name">📍 Kano Hub (3 POS)</div>
+                <div class="pos-item"><span>Sabon Gari</span><div class="pos-status online"></div></div>
+                <div class="pos-item"><span>Fagge</span><div class="pos-status online"></div></div>
+                <div class="pos-item"><span>Kano City</span><div class="pos-status online"></div></div>
+            </div>
+            <div class="region-card">
+                <div class="region-name">📍 Ibadan Hub (2 POS)</div>
+                <div class="pos-item"><span>Bodija</span><div class="pos-status online"></div></div>
+                <div class="pos-item"><span>Dugbe</span><div class="pos-status online"></div></div>
+            </div>
+            <div class="region-card">
+                <div class="region-name">📍 Enugu Hub (2 POS)</div>
+                <div class="pos-item"><span>Independence Layout</span><div class="pos-status online"></div></div>
+                <div class="pos-item"><span>New Haven</span><div class="pos-status online"></div></div>
+            </div>
+        </div>
+
+        <!-- Map Area with Leaflet -->
+        <div class="map-area">
+            <div id="map"></div>
+        </div>
+
+        <!-- Device Panel -->
+        <div class="device-panel">
+            <h2 style="color: #667eea; margin-bottom: 15px;">📍 Selected Region: Lagos</h2>
+            
+            <div class="device-card">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+                    <div style="font-weight: bold; color: #4ecdc4;">Victoria Island POS</div>
+                    <div class="device-badge badge-online">Online</div>
+                </div>
+                <div class="device-coordinates">📍 6.4281°N, 3.4220°E</div>
+            </div>
+            
+            <div class="device-card">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+                    <div style="font-weight: bold; color: #4ecdc4;">Ikeja POS</div>
+                    <div class="device-badge badge-online">Online</div>
+                </div>
+                <div class="device-coordinates">📍 6.5244°N, 3.3792°E</div>
+            </div>
+            
+            <div class="device-card">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+                    <div style="font-weight: bold; color: #4ecdc4;">Lekki POS</div>
+                    <div class="device-badge badge-online">Online</div>
+                </div>
+                <div class="device-coordinates">📍 6.4674°N, 3.5127°E</div>
+            </div>
+            
+            <div class="device-card">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+                    <div style="font-weight: bold; color: #4ecdc4;">Marina POS</div>
+                    <div class="device-badge badge-offline">Offline</div>
+                </div>
+                <div class="device-coordinates">📍 6.4451°N, 3.4089°E</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <script>
+        // Initialize map centered on Nigeria
+        const map = L.map('map').setView([9.0820, 8.6753], 6); // Nigeria center
+        
+        // Add tile layer
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors',
+            maxZoom: 18,
+        }).addTo(map);
+
+        // Custom icons
+        const hubIcon = L.divIcon({
+            className: 'hub-marker',
+            html: '<div style="background: #667eea; width: 20px; height: 20px; border-radius: 50%; border: 3px solid white; box-shadow: 0 0 15px #667eea;"></div>',
+            iconSize: [20, 20],
+        });
+
+        const posOnlineIcon = L.divIcon({
+            className: 'pos-marker',
+            html: '<div style="background: #4ecdc4; width: 12px; height: 12px; border-radius: 50%; border: 2px solid white; box-shadow: 0 0 10px #4ecdc4;"></div>',
+            iconSize: [12, 12],
+        });
+
+        const posOfflineIcon = L.divIcon({
+            className: 'pos-marker',
+            html: '<div style="background: #f44336; width: 12px; height: 12px; border-radius: 50%; border: 2px solid white; box-shadow: 0 0 10px #f44336;"></div>',
+            iconSize: [12, 12],
+        });
+
+        // Regional hubs with actual Nigeria coordinates
+        const regionalHubs = [
+            { name: 'Lagos Hub', lat: 6.5244, lon: 3.3792, city: 'Lagos' },
+            { name: 'Abuja Hub', lat: 9.0765, lon: 7.3986, city: 'Abuja' },
+            { name: 'Port Harcourt Hub', lat: 4.8417, lon: 7.0035, city: 'Port Harcourt' },
+            { name: 'Kano Hub', lat: 12.0022, lon: 8.5919, city: 'Kano' },
+            { name: 'Ibadan Hub', lat: 7.3775, lon: 3.9470, city: 'Ibadan' },
+            { name: 'Enugu Hub', lat: 6.4413, lon: 7.4947, city: 'Enugu' },
+        ];
+
+        // POS terminals with actual coordinates
+        const posTerminals = [
+            // Lagos
+            { name: 'Victoria Island', lat: 6.4281, lon: 3.4220, status: 'online', region: 'Lagos' },
+            { name: 'Ikeja', lat: 6.5244, lon: 3.3792, status: 'online', region: 'Lagos' },
+            { name: 'Lekki', lat: 6.4674, lon: 3.5127, status: 'online', region: 'Lagos' },
+            { name: 'Marina', lat: 6.4451, lon: 3.4089, status: 'offline', region: 'Lagos' },
+            
+            // Abuja
+            { name: 'Central Area', lat: 9.0765, lon: 7.3986, status: 'online', region: 'Abuja' },
+            { name: 'Wuse', lat: 9.0667, lon: 7.4833, status: 'online', region: 'Abuja' },
+            { name: 'Garki', lat: 9.0333, lon: 7.4833, status: 'online', region: 'Abuja' },
+            
+            // Port Harcourt
+            { name: 'GRA', lat: 4.8417, lon: 7.0035, status: 'online', region: 'Port Harcourt' },
+            { name: 'Trans Amadi', lat: 4.8500, lon: 7.0167, status: 'online', region: 'Port Harcourt' },
+            { name: 'Rumuokoro', lat: 4.7833, lon: 7.0333, status: 'offline', region: 'Port Harcourt' },
+            
+            // Kano
+            { name: 'Sabon Gari', lat: 12.0022, lon: 8.5919, status: 'online', region: 'Kano' },
+            { name: 'Fagge', lat: 11.9833, lon: 8.5333, status: 'online', region: 'Kano' },
+            { name: 'Kano City', lat: 12.0000, lon: 8.5167, status: 'online', region: 'Kano' },
+            
+            // Ibadan
+            { name: 'Bodija', lat: 7.3775, lon: 3.9470, status: 'online', region: 'Ibadan' },
+            { name: 'Dugbe', lat: 7.3833, lon: 3.9000, status: 'online', region: 'Ibadan' },
+            
+            // Enugu
+            { name: 'Independence Layout', lat: 6.4413, lon: 7.4947, status: 'online', region: 'Enugu' },
+            { name: 'New Haven', lat: 6.4500, lon: 7.5000, status: 'online', region: 'Enugu' },
+        ];
+
+        // Add regional hubs
+        regionalHubs.forEach(hub => {
+            L.marker([hub.lat, hub.lon], { icon: hubIcon })
+                .addTo(map)
+                .bindPopup(hub.name);
+        });
+
+        // Add POS terminals
+        posTerminals.forEach(pos => {
+            const icon = pos.status === 'online' ? posOnlineIcon : posOfflineIcon;
+            const marker = L.marker([pos.lat, pos.lon], { icon })
+                .addTo(map)
+                .bindPopup(`${pos.name} POS<br/>Status: ${pos.status}`);
+        });
+
+        // Add information popup
+        setTimeout(() => {
+            map.fitBounds([
+                [3.9, 6.3], // SW corner
+                [13.0, 9.1]  // NE corner
+            ]);
+        }, 100);
+    </script>
+</body>
+</html>
+

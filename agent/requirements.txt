@@ -1,0 +1,7 @@
+# GeoTag POS Agent Requirements
+
+requests==2.31.0
+pyserial==3.5
+geocoder==1.38.1
+pynmea2==1.19.0
+

@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GeoTag Nigeria - Regional POS Monitoring</title>
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #0a0e1a;
+            color: #e0e0e0;
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+        }
+
+        .header h1 {
+            color: white;
+            font-size: 1.5em;
+        }
+
+        .header .subtitle {
+            color: rgba(255,255,255,0.9);
+            font-size: 0.9em;
+        }
+
+        .stats-bar {
+            display: flex;
+            gap: 20px;
+        }
+
+        .stat {
+            background: rgba(255,255,255,0.15);
+            padding: 10px 20px;
+            border-radius: 8px;
+            backdrop-filter: blur(10px);
+        }
+
+        .stat-label {
+            font-size: 0.8em;
+            opacity: 0.8;
+        }
+
+        .stat-value {
+            font-size: 1.8em;
+            font-weight: bold;
+            color: white;
+        }
+
+        .container {
+            display: grid;
+            grid-template-columns: 300px 1fr 400px;
+            height: calc(100vh - 80px);
+        }
+
+        /* Sidebar - Regions */
+        .sidebar {
+            background: #1a1f2e;
+            padding: 20px;
+            overflow-y: auto;
+            border-right: 1px solid #2a2f3e;
+        }
+
+        .sidebar h2 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 1.2em;
+        }
+
+        .region-card {
+            background: #23293a;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            border-left: 4px solid #4ecdc4;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .region-card:hover {
+            background: #2a3140;
+            transform: translateX(5px);
+        }
+
+        .region-card.active {
+            border-left-color: #667eea;
+            background: #2a3140;
+        }
+
+        .region-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .region-name {
+            font-weight: bold;
+            color: #fff;
+        }
+
+        .region-count {
+            color: #4ecdc4;
+            font-size: 0.9em;
+        }
+
+        .pos-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .pos-item {
+            background: #1a1f2e;
+            padding: 8px 12px;
+            border-radius: 5px;
+            font-size: 0.85em;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .pos-name {
+            color: #a0a0a0;
+        }
+
+        .pos-status {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+
+        .pos-status.online {
+            background: #4ecdc4;
+            box-shadow: 0 0 8px #4ecdc4;
+        }
+
+        .pos-status.offline {
+            background: #f44336;
+            box-shadow: 0 0 8px #f44336;
+        }
+
+        /* Map Area */
+        .map-area {
+            background: #1a1f2e;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* City Markers with Lines */
+        .city-marker {
+            position: absolute;
+            cursor: pointer;
+        }
+
+        .city-pulse {
+            position: absolute;
+            width: 16px;
+            height: 16px;
+            background: #667eea;
+            border-radius: 50%;
+            border: 3px solid white;
+            box-shadow: 0 0 20px rgba(102, 126, 234, 0.8);
+            animation: cityPulse 2s infinite;
+        }
+
+        @keyframes cityPulse {
+            0%, 100% { transform: scale(1); opacity: 1; box-shadow: 0 0 20px rgba(102, 126, 234, 0.8); }
+            50% { transform: scale(1.3); opacity: 0.7; box-shadow: 0 0 30px rgba(102, 126, 234, 1); }
+        }
+
+        .city-label {
+            position: absolute;
+            top: 25px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.7em;
+            font-weight: bold;
+            white-space: nowrap;
+            z-index: 10;
+            backdrop-filter: blur(10px);
+        }
+
+        /* POS Markers on Map */
+        .pos-marker {
+            position: absolute;
+            cursor: pointer;
+            z-index: 5;
+        }
+
+        .pos-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            border: 2px solid white;
+            animation: posPulse 2s infinite;
+        }
+
+        .pos-dot.online {
+            background: #4ecdc4;
+            box-shadow: 0 0 10px #4ecdc4, 0 0 20px #4ecdc4;
+        }
+
+        .pos-dot.offline {
+            background: #f44336;
+            box-shadow: 0 0 10px #f44336;
+        }
+
+        @keyframes posPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+        }
+
+        .pos-tooltip {
+            position: absolute;
+            top: -30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.95);
+            color: #fff;
+            padding: 5px 10px;
+            border-radius: 5px;
+            font-size: 0.7em;
+            white-space: nowrap;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+            z-index: 15;
+        }
+
+        .pos-marker:hover .pos-tooltip {
+            opacity: 1;
+        }
+
+        /* Network Lines */
+        .network-line {
+            position: absolute;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, #667eea, transparent);
+            opacity: 0.3;
+            animation: networkFlow 3s infinite;
+        }
+
+        @keyframes networkFlow {
+            0% { background-position: -100px 0; }
+            100% { background-position: 100px 0; }
+        }
+
+        /* Legend */
+        .legend {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(0,0,0,0.85);
+            padding: 15px;
+            border-radius: 10px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.1);
+            min-width: 220px;
+        }
+
+        .legend h3 {
+            color: white;
+            margin-bottom: 12px;
+            font-size: 0.9em;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 8px;
+            font-size: 0.85em;
+        }
+
+        .legend-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            border: 2px solid white;
+        }
+
+        .legend-dot.hub { background: #667eea; box-shadow: 0 0 10px #667eea; }
+        .legend-dot.online { background: #4ecdc4; box-shadow: 0 0 8px #4ecdc4; }
+        .legend-dot.offline { background: #f44336; box-shadow: 0 0 8px #f44336; }
+
+        /* Device Panel */
+        .device-panel {
+            background: #1a1f2e;
+            padding: 20px;
+            overflow-y: auto;
+            border-left: 1px solid #2a2f3e;
+        }
+
+        .device-panel h2 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 1.2em;
+        }
+
+        .device-card {
+            background: #23293a;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-radius: 8px;
+            border: 1px solid #2a2f3e;
+            transition: all 0.3s;
+        }
+
+        .device-card:hover {
+            border-color: #4ecdc4;
+            transform: translateX(5px);
+        }
+
+        .device-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .device-location {
+            font-weight: bold;
+            color: #4ecdc4;
+            font-size: 1.1em;
+        }
+
+        .device-badge {
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 0.75em;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+
+        .badge-online {
+            background: #4ecdc4;
+            color: #0a0e1a;
+        }
+
+        .badge-offline {
+            background: #f44336;
+            color: white;
+        }
+
+        .device-info {
+            display: grid;
+            gap: 8px;
+            font-size: 0.9em;
+        }
+
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            color: #a0a0a0;
+        }
+
+        .info-label {
+            color: #667eea;
+        }
+
+        .device-coordinates {
+            background: #0f1419;
+            padding: 8px;
+            border-radius: 5px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.85em;
+            margin-top: 8px;
+            text-align: center;
+            color: #95e1d3;
+        }
+
+        /* Connection visualization */
+        .connection-line {
+            position: absolute;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, #667eea, transparent);
+            opacity: 0.4;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div>
+            <h1>📍 GeoTag Nigeria - Regional POS Monitoring</h1>
+            <div class="subtitle">Central Control - Lagos HQ • 16 POS Terminals Tracked</div>
+        </div>
+        <div class="stats-bar">
+            <div class="stat">
+                <div class="stat-label">Total POS</div>
+                <div class="stat-value" id="total-devices">16</div>
+            </div>
+            <div class="stat">
+                <div class="stat-label">Online</div>
+                <div class="stat-value" id="online-devices">14</div>
+            </div>
+            <div class="stat">
+                <div class="stat-label">Offline</div>
+                <div class="stat-value" id="offline-devices">2</div>
+            </div>
+            <div class="stat">
+                <div class="stat-label">Regions</div>
+                <div class="stat-value">6</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="container">
+        <!-- Sidebar - Regions -->
+        <div class="sidebar">
+            <h2>🇳🇬 Nigerian Regions</h2>
+            
+            <div class="region-card active" data-region="lagos">
+                <div class="region-header">
+                    <div class="region-name">📍 Lagos Hub</div>
+                    <div class="region-count">4 POS</div>
+                </div>
+                <div class="pos-list">
+                    <div class="pos-item" data-pos="lag1">
+                        <span class="pos-name">Victoria Island</span>
+                        <div class="pos-status online"></div>
+                    </div>
+                    <div class="pos-item" data-pos="lag2">
+                        <span class="pos-name">Ikeja</span>
+                        <div class="pos-status online"></div>
+                    </div>
+                    <div class="pos-item" data-pos="lag3">
+                        <span class="pos-name">Lekki</span>
+                        <div class="pos-status online"></div>
+                    </div>
+                    <div class="pos-item" data-pos="lag4">
+                        <span class="pos-name">Marina</span>
+                        <div class="pos-status offline"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="region-card" data-region="abuja">
+                <div class="region-header">
+                    <div class="region-name">📍 Abuja Hub</div>
+                    <div class="region-count">3 POS</div>
+                </div>
+                <div class="pos-list">
+                    <div class="pos-item" data-pos="abj1">
+                        <span class="pos-name">Central Area</span>
+                        <div class="pos-status online"></div>
+                    </div>
+                    <div class="pos-item" data-pos="abj2">
+                        <span class="pos-name">Wuse</span>
+                        <div class="pos-status online"></div>
+                    </div>
+                    <div class="pos-item" data-pos="abj3">
+                        <span class="pos-name">Garki</span>
+                        <div class="pos-status online"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="region-card" data-region="ph">
+                <div class="region-header">
+                    <div class="region-name">📍 Port Harcourt Hub</div>
+                    <div class="region-count">3 POS</div>
+                </div>
+                <div class="pos-list">
+                    <div class="pos-item" data-pos="ph1">
+                        <span class="pos-name">GRA</span>
+                        <div class="pos-status online"></div>
+                    </div>
+                    <div class="pos-item" data-pos="ph2">
+                        <span class="pos-name">Trans Amadi</span>
+                        <div class="pos-status online"></div>
+                    </div>
+                    <div class="pos-item" data-pos="ph3">
+                        <span class="pos-name">Rumuokoro</span>
+                        <div class="pos-status offline"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="region-card" data-region="kano">
+                <div class="region-header">
+                    <div class="region-name">📍 Kano Hub</div>
+                    <div class="region-count">3 POS</div>
+                </div>
+                <div class="pos-list">
+                    <div class="pos-item" data-pos="kan1">
+                        <span class="pos-name">Sabon Gari</span>
+                        <div class="pos-status online"></div>
+                    </div>
+                    <div class="pos-item" data-pos="kan2">
+                        <span class="pos-name">Fagge</span>
+                        <div class="pos-status online"></div>
+                    </div>
+                    <div class="pos-item" data-pos="kan3">
+                        <span class="pos-name">Kano City</span>
+                        <div class="pos-status online"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="region-card" data-region="ibadan">
+                <div class="region-header">
+                    <div class="region-name">📍 Ibadan Hub</div>
+                    <div class="region-count">2 POS</div>
+                </div>
+                <div class="pos-list">
+                    <div class="pos-item" data-pos="ibd1">
+                        <span class="pos-name">Bodija</span>
+                        <div class="pos-status online"></div>
+                    </div>
+                    <div class="pos-item" data-pos="ibd2">
+                        <span class="pos-name">Dugbe</span>
+                        <div class="pos-status online"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="region-card" data-region="enugu">
+                <div class="region-header">
+                    <div class="region-name">📍 Enugu Hub</div>
+                    <div class="region-count">2 POS</div>
+                </div>
+                <div class="pos-list">
+                    <div class="pos-item" data-pos="enu1">
+                        <span class="pos-name">Independence Layout</span>
+                        <div class="pos-status online"></div>
+                    </div>
+                    <div class="pos-item" data-pos="enu2">
+                        <span class="pos-name">New Haven</span>
+                        <div class="pos-status online"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Map Area -->
+        <div class="map-area">
+            <div class="nigeria-outline">
+                <div class="nigeria-shape">
+                    <div class="nigeria-label">NIGERIA</div>
+                </div>
+            </div>
+            
+            <!-- Regional Hubs (Large Pulsing Markers) -->
+            <div class="city-marker" style="top: 65%; left: 40%;">
+                <div class="city-pulse"></div>
+                <div class="city-label">Lagos</div>
+            </div>
+
+            <div class="city-marker" style="top: 35%; left: 42%;">
+                <div class="city-pulse"></div>
+                <div class="city-label">Abuja</div>
+            </div>
+
+            <div class="city-marker" style="top: 75%; left: 52%;">
+                <div class="city-pulse"></div>
+                <div class="city-label">Port Harcourt</div>
+            </div>
+
+            <div class="city-marker" style="top: 15%; left: 38%;">
+                <div class="city-pulse"></div>
+                <div class="city-label">Kano</div>
+            </div>
+
+            <div class="city-marker" style="top: 58%; left: 38%;">
+                <div class="city-pulse"></div>
+                <div class="city-label">Ibadan</div>
+            </div>
+
+            <div class="city-marker" style="top: 45%; left: 53%;">
+                <div class="city-pulse"></div>
+                <div class="city-label">Enugu</div>
+            </div>
+
+            <!-- POS Terminals - Lagos Region -->
+            <div class="pos-marker" style="top: 64%; left: 40.5%;" data-pos="lag1">
+                <div class="pos-dot online"></div>
+                <div class="pos-tooltip">Victoria Island</div>
+            </div>
+            <div class="pos-marker" style="top: 66%; left: 39.5%;" data-pos="lag2">
+                <div class="pos-dot online"></div>
+                <div class="pos-tooltip">Ikeja</div>
+            </div>
+            <div class="pos-marker" style="top: 67%; left: 41%;" data-pos="lag3">
+                <div class="pos-dot online"></div>
+                <div class="pos-tooltip">Lekki</div>
+            </div>
+            <div class="pos-marker" style="top: 65.5%; left: 40%;" data-pos="lag4">
+                <div class="pos-dot offline"></div>
+                <div class="pos-tooltip">Marina</div>
+            </div>
+
+            <!-- POS Terminals - Abuja Region -->
+            <div class="pos-marker" style="top: 34%; left: 42.5%;" data-pos="abj1">
+                <div class="pos-dot online"></div>
+                <div class="pos-tooltip">Central Area</div>
+            </div>
+            <div class="pos-marker" style="top: 35%; left: 41.5%;" data-pos="abj2">
+                <div class="pos-dot online"></div>
+                <div class="pos-tooltip">Wuse</div>
+            </div>
+            <div class="pos-marker" style="top: 35.5%; left: 43%;" data-pos="abj3">
+                <div class="pos-dot online"></div>
+                <div class="pos-tooltip">Garki</div>
+            </div>
+
+            <!-- POS Terminals - Port Harcourt Region -->
+            <div class="pos-marker" style="top: 74%; left: 52.5%;" data-pos="ph1">
+                <div class="pos-dot online"></div>
+                <div class="pos-tooltip">GRA</div>
+            </div>
+            <div class="pos-marker" style="top: 76%; left: 52%;" data-pos="ph2">
+                <div class="pos-dot online"></div>
+                <div class="pos-tooltip">Trans Amadi</div>
+            </div>
+            <div class="pos-marker" style="top: 75%; left: 53%;" data-pos="ph3">
+                <div class="pos-dot offline"></div>
+                <div class="pos-tooltip">Rumuokoro</div>
+            </div>
+
+            <!-- POS Terminals - Kano Region -->
+            <div class="pos-marker" style="top: 14%; left: 38.5%;" data-pos="kan1">
+                <div class="pos-dot online"></div>
+                <div class="pos-tooltip">Sabon Gari</div>
+            </div>
+            <div class="pos-marker" style="top: 15.5%; left: 37.5%;" data-pos="kan2">
+                <div class="pos-dot online"></div>
+                <div class="pos-tooltip">Fagge</div>
+            </div>
+            <div class="pos-marker" style="top: 15%; left: 39%;" data-pos="kan3">
+                <div class="pos-dot online"></div>
+                <div class="pos-tooltip">Kano City</div>
+            </div>
+
+            <!-- POS Terminals - Ibadan Region -->
+            <div class="pos-marker" style="top: 57%; left: 38.5%;" data-pos="ibd1">
+                <div class="pos-dot online"></div>
+                <div class="pos-tooltip">Bodija</div>
+            </div>
+            <div class="pos-marker" style="top: 59%; left: 37.5%;" data-pos="ibd2">
+                <div class="pos-dot online"></div>
+                <div class="pos-tooltip">Dugbe</div>
+            </div>
+
+            <!-- POS Terminals - Enugu Region -->
+            <div class="pos-marker" style="top: 44%; left: 53.5%;" data-pos="enu1">
+                <div class="pos-dot online"></div>
+                <div class="pos-tooltip">Independence Layout</div>
+            </div>
+            <div class="pos-marker" style="top: 45.5%; left: 52.5%;" data-pos="enu2">
+                <div class="pos-dot online"></div>
+                <div class="pos-tooltip">New Haven</div>
+            </div>
+
+            <!-- Legend -->
+            <div class="legend">
+                <h3>📍 Map Legend</h3>
+                <div class="legend-item">
+                    <div class="legend-dot hub"></div>
+                    <span>Regional Hub</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-dot online"></div>
+                    <span>POS Online (12)</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-dot offline"></div>
+                    <span>POS Offline (2)</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Device Panel -->
+        <div class="device-panel">
+            <h2>📍 Selected Region: Lagos</h2>
+            
+            <div class="device-card">
+                <div class="device-header">
+                    <div class="device-location">Victoria Island POS</div>
+                    <div class="device-badge badge-online">Online</div>
+                </div>
+                <div class="device-info">
+                    <div class="info-row">
+                        <span>IP Address:</span>
+                        <span>192.168.1.101</span>
+                    </div>
+                    <div class="info-row">
+                        <span>OS:</span>
+                        <span>Linux</span>
+                    </div>
+                    <div class="info-row">
+                        <span>Last Update:</span>
+                        <span>30s ago</span>
+                    </div>
+                </div>
+                <div class="device-coordinates">
+                    📍 6.4281°N, 3.4220°E
+                </div>
+            </div>
+
+            <div class="device-card">
+                <div class="device-header">
+                    <div class="device-location">Ikeja POS</div>
+                    <div class="device-badge badge-online">Online</div>
+                </div>
+                <div class="device-info">
+                    <div class="info-row">
+                        <span>IP Address:</span>
+                        <span>192.168.1.102</span>
+                    </div>
+                    <div class="info-row">
+                        <span>OS:</span>
+                        <span>Linux</span>
+                    </div>
+                    <div class="info-row">
+                        <span>Last Update:</span>
+                        <span>15s ago</span>
+                    </div>
+                </div>
+                <div class="device-coordinates">
+                    📍 6.5244°N, 3.3792°E
+                </div>
+            </div>
+
+            <div class="device-card">
+                <div class="device-header">
+                    <div class="device-location">Lekki POS</div>
+                    <div class="device-badge badge-online">Online</div>
+                </div>
+                <div class="device-info">
+                    <div class="info-row">
+                        <span>IP Address:</span>
+                        <span>192.168.1.103</span>
+                    </div>
+                    <div class="info-row">
+                        <span>OS:</span>
+                        <span>Linux</span>
+                    </div>
+                    <div class="info-row">
+                        <span>Last Update:</span>
+                        <span>45s ago</span>
+                    </div>
+                </div>
+                <div class="device-coordinates">
+                    📍 6.4674°N, 3.5127°E
+                </div>
+            </div>
+
+            <div class="device-card">
+                <div class="device-header">
+                    <div class="device-location">Marina POS</div>
+                    <div class="device-badge badge-offline">Offline</div>
+                </div>
+                <div class="device-info">
+                    <div class="info-row">
+                        <span>IP Address:</span>
+                        <span>192.168.1.104</span>
+                    </div>
+                    <div class="info-row">
+                        <span>OS:</span>
+                        <span>Linux</span>
+                    </div>
+                    <div class="info-row">
+                        <span>Last Update:</span>
+                        <span>3m ago</span>
+                    </div>
+                </div>
+                <div class="device-coordinates">
+                    📍 6.4451°N, 3.4089°E
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Simulate real-time updates
+        let online = 14;
+        let offline = 2;
+
+        // Store POS status
+        const posStatuses = {
+            'lag1': 'online', 'lag2': 'online', 'lag3': 'online', 'lag4': 'offline',
+            'abj1': 'online', 'abj2': 'online', 'abj3': 'online',
+            'ph1': 'online', 'ph2': 'online', 'ph3': 'offline',
+            'kan1': 'online', 'kan2': 'online', 'kan3': 'online',
+            'ibd1': 'online', 'ibd2': 'online',
+            'enu1': 'online', 'enu2': 'online'
+        };
+
+        setInterval(() => {
+            // Randomly toggle one POS device
+            if (Math.random() < 0.15) {
+                const keys = Object.keys(posStatuses);
+                const randomKey = keys[Math.floor(Math.random() * keys.length)];
+                
+                const posElement = document.querySelector(`[data-pos="${randomKey}"]`);
+                const posDot = posElement?.querySelector('.pos-dot');
+                const posStatus = posElement?.closest('.pos-item')?.querySelector('.pos-status');
+                const deviceBadge = document.querySelector(`[data-pos="${randomKey}"]`)?.closest('.device-card')?.querySelector('.device-badge');
+                
+                if (posStatuses[randomKey] === 'online') {
+                    posStatuses[randomKey] = 'offline';
+                    online--;
+                    offline++;
+                    if (posDot) {
+                        posDot.classList.remove('online');
+                        posDot.classList.add('offline');
+                    }
+                    if (posStatus) {
+                        posStatus.classList.remove('online');
+                        posStatus.classList.add('offline');
+                    }
+                    if (deviceBadge) {
+                        deviceBadge.classList.remove('badge-online');
+                        deviceBadge.classList.add('badge-offline');
+                        deviceBadge.textContent = 'Offline';
+                    }
+                } else {
+                    posStatuses[randomKey] = 'online';
+                    online++;
+                    offline--;
+                    if (posDot) {
+                        posDot.classList.remove('offline');
+                        posDot.classList.add('online');
+                    }
+                    if (posStatus) {
+                        posStatus.classList.remove('offline');
+                        posStatus.classList.add('online');
+                    }
+                    if (deviceBadge) {
+                        deviceBadge.classList.remove('badge-offline');
+                        deviceBadge.classList.add('badge-online');
+                        deviceBadge.textContent = 'Online';
+                    }
+                }
+                
+                document.getElementById('online-devices').textContent = online;
+                document.getElementById('offline-devices').textContent = offline;
+            }
+        }, 5000);
+
+        // Add click handlers for region cards
+        document.querySelectorAll('.region-card').forEach(card => {
+            card.addEventListener('click', function() {
+                document.querySelectorAll('.region-card').forEach(c => c.classList.remove('active'));
+                this.classList.add('active');
+                
+                const regionName = this.querySelector('.region-name').textContent;
+                document.querySelector('.device-panel h2').textContent = `📍 Selected Region: ${regionName}`;
+                
+                // Update device cards based on selected region
+                // This would normally fetch data for the selected region
+            });
+        });
+
+        // Add interaction to POS markers
+        document.querySelectorAll('.pos-marker').forEach(marker => {
+            marker.addEventListener('click', function() {
+                const posName = this.querySelector('.pos-tooltip').textContent;
+                alert(`POS Location: ${posName}\nStatus: ${posStatuses[this.dataset.pos]}`);
+            });
+        });
+
+        // Update tooltip based on status
+        document.querySelectorAll('.pos-marker').forEach(marker => {
+            const posId = marker.dataset.pos;
+            const status = posStatuses[posId];
+            const tooltip = marker.querySelector('.pos-tooltip');
+            if (status === 'offline') {
+                tooltip.textContent += ' (OFFLINE)';
+            }
+        });
+    </script>
+</body>
+</html>

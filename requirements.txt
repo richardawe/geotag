@@ -1,0 +1,17 @@
+# GeoTag POS Discovery System
+# Requirements for all components
+
+# Flask Server
+flask==3.0.0
+flask-cors==4.0.0
+requests==2.31.0
+
+# Agent GPS and Communication
+pyserial==3.5
+geocoder==1.38.1
+pynmea2==1.19.0
+
+# Optional: Production deployment
+gunicorn==21.2.0
+waitress==2.1.2
+

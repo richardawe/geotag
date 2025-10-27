@@ -1,0 +1,85 @@
+═══════════════════════════════════════════════════════════════
+         GEOTAG - STEP-BY-STEP DEPLOYMENT DEMO
+═══════════════════════════════════════════════════════════════
+
+TERMINAL 1 - Start Discovery Server
+─────────────────────────────────────────────────────────────────
+cd server
+python3 discovery_server.py
+
+You'll see:
+  🚀 Starting GeoTag Discovery Server...
+  🌐 Web console: http://localhost:8080
+  
+Keep this running!
+
+─────────────────────────────────────────────────────────────────
+
+TERMINAL 2 - Deploy Agent to "POS Machine 1"
+─────────────────────────────────────────────────────────────────
+export DISCOVERY_SERVER_URL=http://localhost:8080
+cd agent
+python3 pos_agent.py
+
+You'll see:
+  ✓ Device registered
+  ✓ GPS coordinates: 37.77..., -122.41...
+  ✓ Status: online
+
+✅ First POS machine is now visible in console!
+
+─────────────────────────────────────────────────────────────────
+
+TERMINAL 3 - Deploy Agent to "POS Machine 2"
+─────────────────────────────────────────────────────────────────
+export DISCOVERY_SERVER_URL=http://localhost:8080
+cd agent
+python3 pos_agent.py
+
+✅ Second POS machine appears with different GPS coordinates!
+
+─────────────────────────────────────────────────────────────────
+
+TERMINAL 4 - Deploy Agent to "POS Machine 3"
+─────────────────────────────────────────────────────────────────
+export DISCOVERY_SERVER_URL=http://localhost:8080
+cd agent
+python3 pos_agent.py
+
+✅ Third POS machine appears!
+
+─────────────────────────────────────────────────────────────────
+
+BROWSER - View Console
+─────────────────────────────────────────────────────────────────
+Open: http://localhost:8080
+
+You'll see:
+  📱 All 3 devices with GPS coordinates
+  🟢 Online status badges
+  📊 Statistics dashboard
+  ⏱️ Updates every 5 seconds
+
+─────────────────────────────────────────────────────────────────
+
+WHAT TO SHOW IN DEMO:
+─────────────────────────────────────────────────────────────────
+1. Start with empty console (no devices)
+2. Deploy first agent → watch it appear
+3. Deploy second agent → point out different coordinates
+4. Deploy third agent → show all devices
+5. Wait 30 seconds → show real-time updates
+6. Kill one agent → wait 2 minutes → show offline detection
+
+─────────────────────────────────────────────────────────────────
+
+OPTION: Auto-Demo (Easier!)
+─────────────────────────────────────────────────────────────────
+Just run:
+  python3 test_demo.py
+
+Then open http://localhost:8080
+Everything happens automatically!
+
+═══════════════════════════════════════════════════════════════
+
